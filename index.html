@@ -194,8 +194,8 @@ function showResult(){
   const prizeText=String(R.premio_texto||'').trim();
   const customWin=Number(R.premio_monto||0)===0 && prizeText!=='' && !/gracias/i.test(prizeText);
   const win=Number(R.premio_monto||0)>0 || customWin, f = new Date(R.fecha).toLocaleString('es-EC');
-  $('rt').textContent = win ? '🎉 ¡FELICIDADES!' : '💜 ¡GRACIAS POR PARTICIPAR!';
-  $('rm').textContent = win ? (Number(R.premio_monto)>0 ? `Has ganado $${R.premio_monto} USD.` : `Has ganado: ${prizeText}.`) : 'Gracias por confiar en AVJ COMMUNITY.';
+  $('rt').textContent = win ? '🎉 ¡FELICIDADES!' : '💜 ¡GRACIAS!';
+  $('rm').textContent = win ? (Number(R.premio_monto)>0 ? `Has ganado $${R.premio_monto} USD.` : `Has ganado: ${prizeText}.`) : '';
   $('rd').replaceChildren(...[['Nombre',R.nombre],['Factura',R.factura],['Premio',R.premio_texto],['Fecha',f]].map(([a,b])=>{
     const d=document.createElement('div');d.className='row';const x=document.createElement('span'),y=document.createElement('span');x.textContent=a;y.textContent=b;d.append(x,y);return d;}));
   $('wa').textContent = win ? '📲 RECLAMAR MI PREMIO' : '📲 ESCRIBIR A AVJ COMMUNITY';
@@ -298,7 +298,7 @@ function renderPrizeRows(){
     const edit=document.createElement('button'); edit.textContent='Editar';
     edit.onclick=()=>{ $('pr-id').value=p.id; $('pr-name').value=p.nombre??p.name??''; $('pr-color').value=p.color??'#7627bd'; };
     const del=document.createElement('button'); del.textContent='Desactivar';
-    del.onclick=async()=>{if(!confirm('¿Desactivar este premio?'))return; try{await prizeRpc('admin_premio_desactivar',{p_id:p.id});await loadPrizes();}catch(e){$('pr-err').textContent='No se pudo desactivar. Revisa la RPC admin_premio_desactivar en Supabase.';}};
+    del.onclick=async()=>{if(!confirm('¿Desactivar este premio?'))return; try{await prizeRpc('admin_premio_guardar',{p:{id:p.id,nombre:p.nombre??p.name??'',color:p.color,descripcion:p.descripcion??'',valor:p.valor??0,es_premio:p.es_premio??true,stock:p.stock??null,activo:false}});await loadPrizes();}catch(e){$('pr-err').textContent='No se pudo desactivar: '+(e?.message||'error desconocido');}};
     actions.append(edit,del); tr.append(name,color,actions); return tr;
   }));
   const selector=$('nm'), selected=selector.value;
@@ -317,9 +317,15 @@ $('pr-save').onclick=async()=>{
   const nombre=$('pr-name').value.trim();
   if(!nombre){$('pr-err').textContent='Escribe el nombre del premio.';return;}
   try{
-    await prizeRpc('admin_premio_guardar',{p_id:$('pr-id').value||null,p_nombre:nombre,p_color:$('pr-color').value});
+    const id=$('pr-id').value||null;
+    const prev=id?prizeRows.find(x=>String(x.id)===String(id)):null;
+    await prizeRpc('admin_premio_guardar',{p:{
+      id, nombre, color:$('pr-color').value,
+      descripcion:prev?.descripcion??'', valor:prev?.valor??0, es_premio:prev?.es_premio??true,
+      stock:prev?.stock??null, activo:prev?.activo??true
+    }});
     clearPrizeForm(); await loadPrizes(); $('pr-err').textContent='Premio guardado.';
-  }catch(e){$('pr-err').textContent='No se guardó: la RPC admin_premio_guardar debe aceptar p_id, p_nombre y p_color.';}
+  }catch(e){$('pr-err').textContent='No se guardó: '+(e?.message||'error desconocido');}
 };
 $('pr-clear').onclick=clearPrizeForm; $('pr-refresh').onclick=loadPrizes;
 
@@ -390,3 +396,4 @@ addEventListener('hashchange', route); route();
 } catch (e) { console.warn('Sonido no disponible', e); } })();
 </script>
 </body></html>
+
